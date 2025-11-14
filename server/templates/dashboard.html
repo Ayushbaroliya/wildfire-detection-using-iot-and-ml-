@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Wildfire Detection Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .header {
+            background: linear-gradient(135deg, #2c3e50, #4ca1af);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        .alert-box {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-weight: bold;
+            text-align: center;
+            font-size: 1.2em;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .normal { 
+            background: linear-gradient(135deg, #4CAF50, #8BC34A);
+            color: white;
+        }
+        .risk { 
+            background: linear-gradient(135deg, #FFC107, #FF9800);
+            color: #333;
+        }
+        .fire { 
+            background: linear-gradient(135deg, #F44336, #E91E63);
+            color: white;
+            animation: pulse 1.5s infinite;
+        }
+        .grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); 
+            gap: 15px;
+        }
+        .sensor-value {
+            font-size: 2em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .sensor-unit {
+            font-size: 0.8em;
+            color: #666;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+        .status-indicator {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        .last-updated {
+            text-align: right;
+            font-size: 0.8em;
+            color: #666;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🌲 Wildfire Detection System</h1>
+        <p>Real-time monitoring of environmental conditions</p>
+    </div>
+    
+    <!-- Alert Box -->
+    <div id="alert" class="alert-box normal">
+        <div id="alert-content">Initializing system...</div>
+    </div>
+    
+    <!-- Node Info -->
+    <div class="card">
+        <h2>📡 Node Information</h2>
+        <p><strong>Node ID:</strong> <span id="node-id">--</span></p>
+        <p><strong>Status:</strong> 
+            <span class="status-indicator" id="status-light"></span>
+            <span id="status-text">--</span>
+        </p>
+        <div class="last-updated">Last updated: <span id="last-updated">--</span></div>
+    </div>
+    
+    <!-- Sensor Grid -->
+    <div class="grid">
+        <div class="card">
+            <h3>🌡️ Temperature</h3>
+            <div class="sensor-value" id="temp">--</div>
+            <span class="sensor-unit">°C</span>
+        </div>
+        <div class="card">
+            <h3>💧 Humidity</h3>
+            <div class="sensor-value" id="humidity">--</div>
+            <span class="sensor-unit">%</span>
+        </div>
+        <div class="card">
+            <h3>🌬️ Air Quality</h3>
+            <div class="sensor-value" id="air-quality">--</div>
+            <span class="sensor-unit">ppm</span>
+        </div>
+        <div class="card">
+            <h3>🔥 Flame Detection</h3>
+            <div class="sensor-value" id="flame">--</div>
+            <span class="sensor-unit">status</span>
+        </div>
+    </div>
+    
+    <!-- Prediction Chart -->
+    <div class="card">
+        <h2>📊 Fire Risk Assessment</h2>
+        <canvas id="prediction-chart" height="120"></canvas>
+        <div class="last-updated">Probabilities are updated in real-time</div>
+    </div>
+
+    <script>
+        // Initialize Chart
+        const ctx = document.getElementById('prediction-chart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Normal', 'Risk', 'Fire'],
+                datasets: [{
+                    label: 'Probability',
+                    backgroundColor: ['#4CAF50', '#FFC107', '#F44336'],
+                    borderColor: ['#388E3C', '#FFA000', '#D32F2F'],
+                    borderWidth: 1,
+                    data: [0, 0, 0]
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 1,
+                        ticks: {
+                            callback: function(value) {
+                                return (value * 100) + '%';
+                            }
+                        }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return (context.raw * 100).toFixed(1) + '% probability';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // Update Dashboard
+        function updateDashboard(data) {
+            // Update timestamp
+            const now = new Date();
+            document.getElementById('last-updated').textContent = 
+                now.toLocaleTimeString() + ' ' + now.toLocaleDateString();
+            
+            // Node Info
+            document.getElementById('node-id').textContent = data.node_id || '--';
+            
+            // Sensor Values
+            document.getElementById('temp').textContent = 
+                data.temperature ? data.temperature.toFixed(1) : '--';
+            document.getElementById('humidity').textContent = 
+                data.humidity ? data.humidity.toFixed(1) : '--';
+            document.getElementById('air-quality').textContent = 
+                data.air_quality ? data.air_quality.toFixed(0) : '--';
+            document.getElementById('flame').textContent = 
+                data.flame ? 'Detected' : 'Normal';
+            
+            // Predictions
+            if (data.pred_fire !== undefined) {
+                chart.data.datasets[0].data = [
+                    data.pred_normal || 0,
+                    data.pred_risk || 0,
+                    data.pred_fire || 0
+                ];
+                chart.update();
+            }
+            
+            // Alerts
+            const alertBox = document.getElementById('alert');
+            const alertContent = document.getElementById('alert-content');
+            const statusLight = document.getElementById('status-light');
+            const statusText = document.getElementById('status-text');
+            
+            if (data.alert_level === "fire" || (data.pred_fire && data.pred_fire > 0.7)) {
+                alertBox.className = 'alert-box fire';
+                alertContent.innerHTML = `🚨 FIRE DETECTED (${(data.pred_fire*100).toFixed(1)}% probability)`;
+                statusLight.style.backgroundColor = '#F44336';
+                statusText.textContent = 'Fire Alert';
+            } 
+            else if (data.alert_level === "risk" || (data.pred_risk && data.pred_risk > 0.5)) {
+                alertBox.className = 'alert-box risk';
+                alertContent.innerHTML = `⚠️ ELEVATED RISK (${(data.pred_risk*100).toFixed(1)}% probability)`;
+                statusLight.style.backgroundColor = '#FFC107';
+                statusText.textContent = 'Risk Warning';
+            } 
+            else {
+                alertBox.className = 'alert-box normal';
+                alertContent.innerHTML = `✅ NORMAL CONDITIONS (${(data.pred_normal*100).toFixed(1)}% confidence)`;
+                statusLight.style.backgroundColor = '#4CAF50';
+                statusText.textContent = 'Normal';
+            }
+        }
+
+        // Simulate data for demo (remove in production)
+        function demoData() {
+            return {
+                node_id: "NODE_1",
+                temperature: 28.5,
+                humidity: 45.2,
+                air_quality: 856,
+                flame: 0,
+                alert_level: "normal",
+                pred_normal: 0.85,
+                pred_risk: 0.12,
+                pred_fire: 0.03
+            };
+        }
+
+        // Fetch data every 2 seconds
+        function fetchData() {
+            fetch('/api/latest')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status && data.status === "no data") {
+                        // Use demo data if no real data available
+                        updateDashboard(demoData());
+                    } else {
+                        updateDashboard(data);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    // Fallback to demo data if fetch fails
+                    updateDashboard(demoData());
+                });
+        }
+
+        // Initial load
+        fetchData();
+        setInterval(fetchData, 2000);
+    </script>
+</body>
+</html>
